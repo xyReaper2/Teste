@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para Você</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; overflow: hidden; touch-action: none;
+            font-family: 'Montserrat', sans-serif;
+        }
+        canvas { 
+            position: absolute; top: 0; left: 0; z-index: 1; 
+            filter: drop-shadow(0 0 8px #ff0044); 
+        }
+
+        #ui-digital {
+            position: absolute; z-index: 10; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: radial-gradient(circle at center, #1a050d 0%, #000 100%);
+            transition: opacity 1.5s ease;
+        }
+        
+        #flash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff; opacity: 0; z-index: 100; pointer-events: none;
+        }
+
+        .sensor {
+            width: 90px; height: 90px; background: rgba(255, 255, 255, 0.03);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            border: 1px solid rgba(255, 0, 68, 0.3); position: relative; 
+            pointer-events: all; cursor: pointer;
+        }
+
+        .fill {
+            position: absolute; bottom: 0; width: 100%; 
+            background: linear-gradient(to top, #ff0044, #ff85a1);
+            height: 0%; border-radius: 50%; opacity: 0.8; transition: height 0.1s;
+        }
+        
+        .icon { font-size: 32px; z-index: 2; opacity: 0.5; filter: drop-shadow(0 0 8px #ff0044); }
+        
+        .hint { 
+            color: #ff85a1; font-size: 0.7rem; letter-spacing: 4px; 
+            margin-top: 30px; text-transform: uppercase; opacity: 0.6;
+            animation: pulseHint 2s infinite;
+        }
+
+        @keyframes pulseHint { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.8; } }
+
+        #coracao-texto {
+            position: absolute; top: 41%; width: 100%; text-align: center;
+            color: #fff; z-index: 5; font-size: 1.2rem; font-weight: 600;
+            opacity: 0; pointer-events: none; transition: opacity 1s;
+            text-shadow: 0 0 20px #ff0044; letter-spacing: 6px;
+        }
+
+        #texto-final {
+            position: absolute; bottom: 12%; width: 100%; text-align: center;
+            color: #ffb3c1; z-index: 5; opacity: 0; transition: opacity 3s ease-in;
+            font-family: 'Great Vibes', cursive; font-size: 2.2rem;
+            text-shadow: 0 0 15px rgba(255, 0, 68, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="flash"></div>
+
+    <div id="ui-digital">
+        <div class="sensor" id="sensor">
+            <div class="fill" id="barra"></div>
+            <div class="icon" id="icon">❤️</div>
+        </div>
+        <div class="hint">Mantenha pressionado</div>
+    </div>
+
+    <div id="coracao-texto"></div>
+    <div id="texto-final">.</div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const ui = document.getElementById('ui-digital');
+        const barra = document.getElementById('barra');
+        const coracaoTexto = document.getElementById('coracao-texto');
+        const flash = document.getElementById('flash');
+
+        let width, height, particles = [];
+        let mouseParticles = [];
+        let petals = []; // Array para as pétalas caindo
+        let state = "LOCK"; 
+        let progress = 0;
+        let heartPulse = 0;
+
+        function init() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 3500; i++) {
+                particles.push({
+                    x: Math.random() * width, y: Math.random() * height,
+                    baseX: width / 2, baseY: height / 2,
+                    vx: 0, vy: 0,
+                    size: Math.random() * 1.5 + 0.3,
+                    color: '#ff0044',
+                    acc: 0.04
+                });
+            }
+        }
+
+        function createPetal() {
+            if (state !== "ROSE") return;
+            if (petals.length < 25) { // Limite de pétalas na tela
+                petals.push({
+                    x: Math.random() * width,
+                    y: -20,
+                    size: Math.random() * 5 + 3,
+                    speed: Math.random() * 1 + 0.5,
+                    swing: Math.random() * 2,
+                    angle: Math.random() * Math.PI * 2,
+                    color: Math.random() > 0.5 ? '#d90429' : '#ff4d6d'
+                });
+            }
+        }
+
+        function createMouseParticle(x, y) {
+            if(state === "LOCK") return;
+            for(let i=0; i<2; i++) {
+                mouseParticles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    size: Math.random() * 2,
+                    life: 1.0,
+                    color: `hsla(${Math.random() * 30 + 340}, 100%, 70%, `
+                });
+            }
+        }
+
+        function updateHeart() {
+            heartPulse += 0.06;
+            const pulse = 11.5 + Math.sin(heartPulse) * 0.8;
+            coracaoTexto.style.transform = `scale(${1 + Math.sin(heartPulse) * 0.05})`;
+
+            particles.forEach((p, i) => {
+                const t = (i / particles.length) * Math.PI * 2;
+                const x = 16 * Math.pow(Math.sin(t), 3);
+                const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                p.baseX = width / 2 + x * pulse;
+                p.baseY = height / 2.3 + y * pulse;
+                p.acc = 0.07;
+            });
+        }
+
+        function setRose() {
+            flash.style.transition = 'none';
+            flash.style.opacity = '0.7';
+            setTimeout(() => {
+                flash.style.transition = 'opacity 2s ease-out';
+                flash.style.opacity = '0';
+            }, 50);
+
+            coracaoTexto.style.opacity = 0;
+            particles.forEach((p, i) => {
+                p.vx = (Math.random() - 0.5) * 40; 
+                p.vy = (Math.random() - 0.5) * 40;
+
+                let x, y, color;
+                if (i < 2500) { 
+                    const angle = i * 0.137508; 
+                    const rBase = Math.sqrt(i) * 1.9;
+                    const r = rBase * (1 + 0.25 * Math.abs(Math.sin(angle * 2.5)));
+                    x = r * Math.cos(angle);
+                    y = r * Math.sin(angle) - 80;
+                    if (i < 600) color = '#5e0000';
+                    else if (i < 1800) color = '#d90429';
+                    else color = '#ff4d6d';
+                } else if (i < 3000) { 
+                    const t = (i - 2500) / 500;
+                    x = Math.sin(t * 3) * 4;
+                    y = t * 200 + 20;
+                    color = '#1b4332';
+                } else { 
+                    const t = (i - 3000) / 500;
+                    const leaf = Math.sin(t * Math.PI) * 45;
+                    x = leaf + (i % 2 === 0 ? 8 : -8);
+                    y = t * 70 + 60;
+                    color = '#2d6a4f';
+                }
+                p.baseX = width / 2 + x;
+                p.baseY = height / 2.5 + y;
+                p.color = color;
+                p.acc = 0.015; 
+            });
+            document.getElementById('texto-final').style.opacity = 1;
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Animar Pétalas caindo
+            if (state === "ROSE") {
+                if (Math.random() < 0.05) createPetal();
+                petals.forEach((petal, i) => {
+                    petal.y += petal.speed;
+                    petal.x += Math.sin(petal.angle) * petal.swing;
+                    petal.angle += 0.02;
+                    
+                    ctx.fillStyle = petal.color;
+                    ctx.beginPath();
+                    // Desenha formato de pétala simples (oval)
+                    ctx.ellipse(petal.x, petal.y, petal.size, petal.size / 1.5, petal.angle, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (petal.y > height) petals.splice(i, 1);
+                });
+            }
+
+            // Animar rastro do toque
+            mouseParticles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy;
+                p.life -= 0.02;
+                if(p.life <= 0) mouseParticles.splice(i, 1);
+                ctx.fillStyle = p.color + p.life + ")";
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                ctx.fill();
+            });
+
+            if (state === "HEART") updateHeart();
+
+            if (state !== "LOCK") {
+                particles.forEach(p => {
+                    p.vx += (p.baseX - p.x) * p.acc;
+                    p.vy += (p.baseY - p.y) * p.acc;
+                    p.vx *= 0.89; p.vy *= 0.89;
+                    p.x += p.vx; p.y += p.vy;
+
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+            requestAnimationFrame(animate);
+        }
+
+        let timer;
+        const sensor = document.getElementById('sensor');
+
+        const startAction = () => {
+            if(state !== "LOCK") return;
+            timer = setInterval(() => {
+                progress += 2;
+                barra.style.height = progress + "%";
+                if (progress >= 100) {
+                    clearInterval(timer);
+                    state = "HEART";
+                    coracaoTexto.style.opacity = 1;
+                    ui.style.opacity = 0;
+                    setTimeout(() => ui.style.display = "none", 1500);
+                }
+            }, 30);
+        };
+
+        const endAction = () => {
+            if(state === "LOCK") {
+                clearInterval(timer);
+                progress = 0;
+                barra.style.height = "0%";
+            }
+        };
+
+        sensor.addEventListener('mousedown', startAction);
+        window.addEventListener('mouseup', endAction);
+        sensor.addEventListener('touchstart', (e) => { e.preventDefault(); startAction(); });
+        window.addEventListener('touchend', endAction);
+
+        canvas.addEventListener('mousemove', (e) => createMouseParticle(e.clientX, e.clientY));
+        canvas.addEventListener('touchmove', (e) => createMouseParticle(e.touches[0].clientX, e.touches[0].clientY));
+
+        const triggerRose = () => { if(state === "HEART") { state = "ROSE"; setRose(); } };
+        canvas.addEventListener('mousedown', triggerRose);
+        canvas.addEventListener('touchstart', triggerRose);
+
+        window.addEventListener('resize', init);
+        init();
+        animate();
+    </script>
+</body>
+</html>
